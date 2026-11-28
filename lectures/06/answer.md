@@ -30,6 +30,20 @@ MCPサーバーは悪用された場合に気づきにくい構造から、信�
 <!-- 基礎・実装・発展のどれか1つに取り組めば完了です。 -->
 
 - 取り組んだレベル：基礎 / 実装 / 発展
+実装
 - やったこと：
+実装
+1. make_quizのMCPサーバー実装
+2. 存在しない回に対するメッセージ回答
+検証
+1. 単体テスト
+2. MCP公開確認
+3. 実際の `--trace` 確認
 - 結果：
+ツール一覧：
+[glossary_make_quiz]
+引数: {"lecture": {"title": "Lecture", "type": "integer"}}
+--trace "第99回のクイズを作って"：
+[tool call]   glossary_make_quiz({'lecture': 99})
+[tool return] glossary_make_quiz -> 第99回は存在しない回です。指定できる回は第1回, 第2回, 第3回, 第4回, 第5回, 第6回です。
 - 気づき・疑問：

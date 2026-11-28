@@ -3,6 +3,8 @@
 import json
 from datetime import datetime, timezone
 
+import pytest
+
 from app import tools
 
 
@@ -58,10 +60,21 @@ def test_make_quiz_uses_a_term_from_the_requested_lecture(monkeypatch):
     assert expected["definition"] in result
 
 
-def test_make_quiz_reports_when_lecture_has_no_terms(monkeypatch):
+@pytest.mark.parametrize("lecture", [-1, 0, 99])
+def test_make_quiz_rejects_out_of_range_lecture(lecture):
+    result = tools.make_quiz(lecture)
+
+    assert f"第{lecture}回" in result
+    assert "存在しない回" in result
+
+
+def test_make_quiz_reports_unregistered_lecture(monkeypatch):
     monkeypatch.setattr(tools, "load_glossary", lambda: [])
-    assert "第99回" in tools.make_quiz(99)
-    assert "見つかりませんでした" in tools.make_quiz(99)
+    result = tools.make_quiz(5)
+
+    assert "第5回" in result
+    assert "クイズ用語" in result
+    assert "登録されていません" in result
 
 
 def test_save_learning_log_adds_actual_date_and_writes_markdown(tmp_path, monkeypatch):
