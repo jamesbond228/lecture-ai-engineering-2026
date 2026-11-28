@@ -136,10 +136,34 @@ def make_quiz(lecture: int) -> str:
     """指定した回の用語集から1つを選び、意味を問う確認問題と答えを返す。
 
     「第2回の確認問題を出して」のように、指定した回の復習問題を求められたときに使う。
+    lectureには、講義フォルダーまたは講義要点ファイルに存在する回を指定する。
+    存在しない回では利用可能な回を、クイズ用語が未登録の回では未登録であることを返す。
     """
-    terms = [term for term in load_glossary() if term["lecture"] == lecture]
+    lecture_dir = DATA_DIR.parent / "lectures"
+    existing_lectures = {
+        int(path.name)
+        for path in lecture_dir.iterdir()
+        if path.is_dir() and path.name.isdigit()
+    }
+    existing_lectures.update(
+        int(path.stem)
+        for path in (DATA_DIR / "lectures").glob("*.md")
+        if path.stem.isdigit()
+    )
+
+    if lecture not in existing_lectures:
+        available = ", ".join(f"第{number}回" for number in sorted(existing_lectures))
+        return f"第{lecture}回は存在しない回です。指定できる回は{available}です。"
+
+    glossary = load_glossary()
+    terms = [term for term in glossary if term["lecture"] == lecture]
     if not terms:
-        return f"第{lecture}回の用語が用語集に見つかりませんでした。"
+        quiz_lectures = sorted({term["lecture"] for term in glossary})
+        available = ", ".join(f"第{number}回" for number in quiz_lectures)
+        return (
+            f"第{lecture}回のクイズ用語は用語集にまだ登録されていません。"
+            f"クイズ用語が登録されている回は{available}です。"
+        )
 
     term = random.choice(terms)
     return f"問題: 「{term['term']}」の意味は？\n答え: {term['definition']}"
