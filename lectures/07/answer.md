@@ -77,10 +77,83 @@ codespaceで、AWSを開発・実装する手法を学んだ。認証・ログ�
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
 - どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
+
 - やったこと：
+基礎の記録、月額試算を数パターンの前提で検証し、「こんにちは」を最初に入力した際に、フロンティアモデルが回答すると、どの程度コストが乗るか検証した。
+
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
+| 記録すること | 書く内容 |
+|---|---|
+| 動作 | 2026-12-05 02:56:10 UTC に `amazon.nova-lite-v1:0` を使用。入力 2・出力 29・合計 31 トークン。実行時間 2,619.67 ms（課金対象 2,897 ms、初期化 276.71 ms）。 |
+| 公開範囲 | 画面: `https://d3tszkfeuw7c19.cloudfront.net`（URL を知る人はログイン画面を開ける）。API: `POST https://ob4hdp6x11.execute-api.us-east-1.amazonaws.com/prod/chat`（Cognito 認証必須。ログインせずに呼ぶと 401）。画面からのサインアップは不可。`allowed_emails` に登録されたメールアドレスだけがログインでき、チャットを利用できる。 |
+| 構成 | 演習で作成したアプリは、次のAWSリソースで構成される |
+| アプリの役割 | AWSサービス | Terraform state上の主なリソース |
+|---|---|---|
+| 画面の配信 | Amazon CloudFront | `aws_cloudfront_distribution.website` |
+| APIの入口 | Amazon API Gateway | `aws_api_gateway_rest_api.chatbot`、`aws_api_gateway_stage.prod` |
+| APIの認証 | Amazon API Gateway Authorizer | `aws_api_gateway_authorizer.cognito` |
+| 利用者の認証 | Amazon Cognito | `aws_cognito_user_pool.chatbot`、`aws_cognito_user_pool_client.chatbot` |
+| 登録済み利用者 | Amazon Cognito | `aws_cognito_user.allowed[0]` |
+| チャット処理 | AWS Lambda（Python） | `aws_lambda_function.chat` |
+| LLMの推論 | Amazon Bedrock | Lambdaから呼び出す。対応するBedrockのリソースはstateにはない |
+| 静的ファイルの保存 | Amazon S3 | `aws_s3_bucket.website` |
+| Webファイル | Amazon S3 | `aws_s3_object.index_html`、`aws_s3_object.frontend[...]`、`aws_s3_object.config_js` |
+| ログ | Amazon CloudWatch Logs | `aws_cloudwatch_log_group.chat_lambda` |
+`terraform state list` の確認結果：
+```text
+data.archive_file.chat_lambda
+data.aws_caller_identity.current
+data.aws_cloudfront_cache_policy.caching_optimized
+data.aws_cloudfront_response_headers_policy.security_headers
+data.aws_iam_policy_document.chat_lambda_bedrock
+data.aws_iam_policy_document.lambda_assume_role
+data.aws_iam_policy_document.website_bucket
+data.aws_region.current
+aws_api_gateway_authorizer.cognito
+aws_api_gateway_deployment.chatbot
+aws_api_gateway_gateway_response.cors["DEFAULT_4XX"]
+aws_api_gateway_gateway_response.cors["DEFAULT_5XX"]
+aws_api_gateway_integration.chat_post
+aws_api_gateway_integration.options["chat"]
+aws_api_gateway_integration.options["root"]
+aws_api_gateway_integration_response.options["chat"]
+aws_api_gateway_integration_response.options["root"]
+aws_api_gateway_method.chat_post
+aws_api_gateway_method.options["chat"]
+aws_api_gateway_method.options["root"]
+aws_api_gateway_method_response.options["chat"]
+aws_api_gateway_method_response.options["root"]
+aws_api_gateway_resource.chat
+aws_api_gateway_rest_api.chatbot
+aws_api_gateway_stage.prod
+aws_cloudfront_distribution.website
+aws_cloudfront_origin_access_control.website
+aws_cloudwatch_log_group.chat_lambda
+aws_cognito_user.allowed[0]
+aws_cognito_user_pool.chatbot
+aws_cognito_user_pool_client.chatbot
+aws_iam_role.chat_lambda
+aws_iam_role_policy.chat_lambda_bedrock
+aws_iam_role_policy_attachment.chat_lambda_basic
+aws_lambda_function.chat
+aws_lambda_permission.api_gateway
+aws_s3_bucket.website
+aws_s3_bucket_cors_configuration.website
+aws_s3_bucket_policy.website
+aws_s3_bucket_public_access_block.website
+aws_s3_object.config_js
+aws_s3_object.frontend["assets/index-CcxwEGk7.css"]
+aws_s3_object.frontend["assets/index-Y9S7VBKr.js"]
+aws_s3_object.index_html
+```
+| 月額試算 | 前提：利用者 100 人 × 1 日 1 回 × 20 日 = 月 2,000 回。STEP 5 のログの 1 回分（入力 2・出力 29 トークン）が毎回同じと仮定（合計で入力 4,000・出力 58,000 トークン）。`us.amazon.nova-lite-v1:0` のオンデマンド単価（米国東部・バージニア北部）は入力 $0.06／100 万トークン、出力 $0.24／100 万トークン（[Amazon Bedrock 料金ページ](https://aws.amazon.com/bedrock/pricing/)）。計算：2,000 ×（2 × $0.06 ÷ 1,000,000 ＋ 29 × $0.24 ÷ 1,000,000）= **$0.01416／月（約 $0.014）**。入力分 $0.00024、出力分 $0.01392。Bedrock の推論料金のみで、会話履歴による入力増加、ほかの AWS リソースの料金、税・為替は含まない。 |
+| 月額試算 | 前提：利用者 12 億人 × 1 日 1 回 × 20 日 = 月 24,000,000,000 回。STEP 5 のログの 1 回分（入力 2・出力 29 トークン）を毎回同じと仮定（合計で入力 48,000,000,000・出力 696,000,000,000 トークン）。GPT-6.2 Astra Standard・Global Cross-region Inference のオンデマンド単価は入力 $8・出力 $40／100 万トークン。計算：24,000,000,000 ×（2 × $8 ÷ 1,000,000 ＋ 29 × $40 ÷ 1,000,000）= **$28,224,000／月**（入力分 $384,000、出力分 $27,840,000）。推論料金のみで、会話履歴による入力増加、ほかの AWS リソースの料金、税・為替は含まない。 |
+
 - AI ツールを使った箇所と、自分で確かめた範囲：
+AIツールを使った箇所は、基礎の記録の壁打ちとanswer.mdのtable成型、月額試算の推算。自分で確かめた範囲は、AWSのページ、Amazon Bedrock 料金ページの単価、月額試算の前提条件設。
+
 - 気づき・疑問：
+今回の前提では、フロンティアモデルに挨拶をすることで、かかるコストを試算した。入力トークンは比較的安価でも、億単位の人が使用すると、無視できない金額になる。回答の難易度に応じてモデルを選択するモデルルーティングを導入すれば、無駄な出力トークンを回避可能と考える。一方で、ルーティング自体の推論コスト、誤判定、高性能モデルへの切り替え、品質や応答時間も評価する必要がある。窓口には一定の品質を満たすモデルを配置し、利用状況を測定しながらモデル構成を決めるのがよいが、レベル感が難しそうに感じた。
 
 ### 実装 の記録
 
