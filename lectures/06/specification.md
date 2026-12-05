@@ -1,4 +1,4 @@
-## 実装方針
+## 仕様
 
 1. `app/tools.py` の `make_quiz`
    - `lecture` の範囲外判定と未登録回判定を分ける
