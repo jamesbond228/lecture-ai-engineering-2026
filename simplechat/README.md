@@ -1,6 +1,6 @@
-# simplechat：Bedrock を使うチャットアプリ（第7回）
+# simplechat：Bedrock / Gemini API を使うチャットアプリ（第7回）
 
-Amazon Bedrock の LLM と会話するチャットアプリです。Amazon Cognito でログインした利用者だけが使えます。
+Amazon Bedrock または Gemini API の LLM と会話するチャットアプリです。Amazon Cognito でログインした利用者だけが使えます。接続先は `model_id` で選択します。
 AWS のリソースは、Terraform でコードとして管理します。
 
 **演習と宿題の手順は [lectures/07/problem.md](../lectures/07/problem.md) を見てください。** このファイルは、アプリの構成・コマンドの一覧・詳しいトラブルシューティングをまとめたものです。
@@ -16,7 +16,7 @@ AWS のリソースは、Terraform でコードとして管理します。
 | 利用者の認証 | Amazon Cognito | `terraform/cognito.tf` |
 | API の入口 | Amazon API Gateway（REST） | `terraform/api_gateway.tf` |
 | アプリの処理 | AWS Lambda（Python） | `terraform/lambda.tf`、`lambda/index.py` |
-| 回答の生成 | Amazon Bedrock | `terraform/lambda.tf`（呼び出す権限とモデル ID） |
+| 回答の生成 | Amazon Bedrock または Gemini API | `terraform/lambda.tf`（呼び出す権限とモデル ID） |
 | ログ | Amazon CloudWatch Logs | `terraform/lambda.tf` |
 
 リクエストの流れは次のとおりです。
@@ -24,7 +24,7 @@ AWS のリソースは、Terraform でコードとして管理します。
 1. ブラウザが CloudFront から画面（`index.html`・JS・`config.js`）を受け取る
 2. 画面で Cognito にログインし、トークンを受け取る。ログインできるのは、`terraform.tfvars` の `allowed_emails` のアドレスだけ（Terraform がユーザーを作り、招待メールで仮パスワードを送る。画面からのサインアップはできない）
 3. 画面がトークンを付けて API Gateway の `POST /chat` を呼ぶ。API Gateway がトークンを確かめる
-4. Lambda（`lambda/index.py`）が Bedrock のモデルを呼び出し、回答を返す
+4. Lambda（`lambda/index.py`）が `model_id` に応じて Bedrock または Gemini API を呼び出し、回答を返す
 
 `config.js` には、API の URL と Cognito の ID が入ります。Terraform がデプロイのときに作って S3 に置きます。
 
@@ -35,7 +35,7 @@ simplechat/
 ├── architecture.png        # 構成図
 ├── frontend/               # 画面（React・Amplify UI。Vite でビルド）。package-lock.json で依存パッケージの版を固定
 ├── lambda/
-│   └── index.py            # API の処理（Bedrock を呼び出す）
+│   └── index.py            # API の処理（Bedrock / Gemini API を呼び出す）
 ├── scripts/
 │   ├── setup-state-bucket.sh   # state 用の S3 バケットを作り、terraform/backend.hcl を作る
 │   └── delete-state-bucket.sh  # state 用の S3 バケットを削除する
@@ -63,7 +63,7 @@ simplechat/
 | `allowed_account_ids` | なし（制限しない） | 適用を許す AWS アカウント ID。自分のアカウント ID を書くと、別のアカウントでの実行を止められる |
 | `allowed_emails` | なし（必須） | ログインできるユーザーのメールアドレス。ここにないアドレスでは、サインアップもログインもできない。例のまま（`@example.com`）だとエラーになる |
 | `project_name` | `simplechat` | リソース名の先頭に付ける名前。同じアカウントに 2 つ目を作るときは変える |
-| `model_id` | `us.amazon.nova-lite-v1:0` | Lambda から呼び出す Bedrock のモデル |
+| `model_id` | `us.amazon.nova-lite-v1:0` | Lambda から呼び出すモデル。`gemini-` で始まる場合は Secrets Manager の API キーを使って Gemini API に接続します（[手順](../lectures/07/problem.md#gemini-api-に接続する手順)） |
 | `shared_bedrock_role_arn` | 運営の共有ロール | 自分のアカウントで Bedrock がまだ使えないときに使う、共有の Bedrock のロール。第 7 回の授業のための一時的な仕組みで、最終課題などでは利用不可。共有のロールは宿題提出期限のあとに消える（[problem.md の「共有の Bedrock について」](../lectures/07/problem.md#共有の-bedrock-について)） |
 | `lambda_timeout_seconds` | `30` | Lambda のタイムアウト（秒） |
 | `log_retention_days` | `7` | Lambda のログの保存日数 |

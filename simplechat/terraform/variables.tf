@@ -47,7 +47,7 @@ variable "project_name" {
 }
 
 variable "model_id" {
-  description = "Lambda から呼び出す Bedrock のモデル ID（推論プロファイル ID）"
+  description = "Lambda から呼び出すモデル ID（Bedrock の ID／推論プロファイル、または Gemini API のモデル名）"
   type        = string
   default     = "us.amazon.nova-lite-v1:0"
 }
